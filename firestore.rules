@@ -1,0 +1,64 @@
+rules_version = '2';
+// Regras de segurança do app de escala. Cole no console do Firebase:
+// Firestore Database > Regras. Troque EMAIL_DO_ESCALANTE pelo e-mail do seu login.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signed() { return request.auth != null; }
+    function hasUser() { return signed() && exists(/databases/$(db)/documents/usuarios/$(request.auth.uid)); }
+    function me() { return get(/databases/$(db)/documents/usuarios/$(request.auth.uid)).data; }
+    function admin() { return hasUser() && me().papel == 'escalante'; }
+    function ofc() { return me().get('oficialId', null); }
+    function ativo() { return hasUser() && me().get('trocarSenha', false) == false; }
+    function muda() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    match /usuarios/{uid} {
+      allow read: if signed() && (request.auth.uid == uid || admin());
+      allow create: if admin() || (signed() && request.auth.uid == uid
+        && request.auth.token.email == 'EMAIL_DO_ESCALANTE'
+        && request.resource.data.papel == 'escalante');
+      allow update: if admin() || (signed() && request.auth.uid == uid
+        && muda().hasOnly(['trocarSenha', 'confirmadoEm', 'correcao'])
+        && request.resource.data.get('trocarSenha', false) == false);
+      allow delete: if admin();
+    }
+    match /oficiais/{id} { allow read: if ativo(); allow write: if admin(); }
+    match /afastamentos/{id} { allow read: if ativo(); allow write: if admin(); }
+    match /config/{id} { allow read: if ativo(); allow write: if admin(); }
+    match /escalas/{id} {
+      allow read: if admin() || (ativo() && resource.data.publicada == true);
+      allow write: if admin();
+    }
+    match /privado/{uid} { allow read, write: if admin() && request.auth.uid == uid; }
+
+    match /trocas/{id} {
+      allow read: if ativo();
+      allow create: if admin() || (ativo() && ofc() != null
+        && (request.resource.data.deId == ofc() || request.resource.data.paraId == ofc())
+        && request.resource.data.status == 'colega');
+      allow update: if admin() || (ativo() && ofc() != null
+        && (resource.data.deId == ofc() || resource.data.paraId == ofc())
+        && resource.data.status == 'colega'
+        && muda().hasOnly(['aceiteDe', 'aceitePara', 'status', 'respostaEm', 'recusadaPor'])
+        && (!muda().hasAny(['aceiteDe']) || resource.data.deId == ofc())
+        && (!muda().hasAny(['aceitePara']) || resource.data.paraId == ofc())
+        && request.resource.data.status in ['colega', 'escalante', 'recusada', 'cancelada']
+        && (request.resource.data.status != 'escalante'
+            || (request.resource.data.aceiteDe != null && request.resource.data.aceitePara != null)));
+      allow delete: if admin();
+    }
+    match /pedidosAfast/{id} {
+      allow read: if ativo();
+      allow create: if ativo() && ofc() != null && request.resource.data.oficialId == ofc()
+        && request.resource.data.status == 'pendente';
+      allow update: if admin() || (ativo() && resource.data.oficialId == ofc()
+        && resource.data.status == 'pendente'
+        && muda().hasOnly(['status']) && request.resource.data.status == 'cancelado');
+      allow delete: if admin();
+    }
+    match /anexos/{id} {
+      allow create: if ativo() && request.resource.data.uid == request.auth.uid;
+      allow read: if admin() || (signed() && resource.data.uid == request.auth.uid);
+      allow delete: if admin();
+    }
+  }
+}
