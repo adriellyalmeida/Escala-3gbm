@@ -325,7 +325,8 @@ function vPendencias(kids){const me=meuOf(),L=[];const go=t=>()=>{S.tab=t;render
   if(me){const nt=S.trocas.filter(t=>devoAceitar(t,me)).length;if(nt&&S.tab!=="trocas")L.push([`${nt} troca(s) esperando a sua aprovação.`,"Responder",go("trocas")])}
   L.forEach(([t,b,f])=>kids.push(h("div",{class:"note warn row spread"},h("span",{},t),h("button",{onclick:f},b))))}
 function renderUserbox(){const b=document.getElementById("userbox");if(!b)return;
-  b.replaceChildren(...(S.uid?[h("span",{},S.email),h("button",{class:"ghost",onclick:()=>firebase.auth().signOut()},"Sair")]:[]))}
+  const mo=meuOf(),nm=mo?ofLabel(mo).toUpperCase():S.canEdit?"ESCALANTE":S.email;
+  b.replaceChildren(...(S.uid?[h("span",{title:S.email||""},nm),h("button",{class:"ghost",onclick:()=>firebase.auth().signOut()},"Sair")]:[]))}
 function renderGate(){const app=document.getElementById("app");document.getElementById("tabs").replaceChildren();const kids=[];
   if(S.gate==="carregando")kids.push(h("p",{class:"muted"},"Carregando…"));
   else if(S.gate==="config")kids.push(h("div",{class:"note warn"},"Configuração do Firebase ausente. Preencha o arquivo firebase-config.js."));
@@ -649,7 +650,7 @@ function aceitar(t,me){const k=me.id===t.deId?"aceiteDe":"aceitePara",agora=new 
 function vTrocas(kids){
   const c=ctx(),C=cfgOf(c.config),hj=hoje(),me=meuOf(),byId=Object.fromEntries(S.oficiais.map(o=>[o.id,o])),serv=servicos(c);
   kids.push(h("h2",{},"Trocas de serviço"));
-  kids.push(h("p",{class:"small muted",style:"margin:0"},"Os dois militares envolvidos aprovam, depois o escalante homologa. Só então a escala muda e o documento em PDF fica disponível. Permuta: cada um assume o dia do outro. Autorização: substituição sem permuta, o colega apenas cobre o serviço."));
+  kids.push(h("p",{class:"small muted",style:"margin:0"},"Os dois militares envolvidos aprovam, depois o escalante homologa. Só então a escala muda e o documento em PDF fica disponível. Permuta: cada um assume o dia do outro. Autorização: substituição sem permuta, o substituto apenas cobre o serviço."));
   const podePedir=S.db&&(S.canEdit||me);
   if(podePedir){
     const tf=S.tf;if(!S.canEdit)tf.de=me.id;
@@ -658,7 +659,7 @@ function vTrocas(kids){
     const set=(k,v)=>{tf[k]=v;if(k==="de"){tf.diaDe="";}if(k==="para")tf.diaPara="";render()};
     const sDe=S.canEdit?h("select",{id:"tr-de",onchange:ev=>set("de",ev.target.value)},h("option",{value:""},"— oficial —"),ativos.map(o=>h("option",{value:o.id,selected:o.id===tf.de},ofLabel(o)))):null;
     const sDia=h("select",{id:"tr-dia",onchange:ev=>set("diaDe",ev.target.value)},h("option",{value:""},"— serviço —"),(tf.de?futuros(tf.de):[]).map(d=>h("option",{value:d,selected:d===tf.diaDe},`${WD[wd(d)]} ${ddmmyy(d)} · ${tipo(d,C)==="v"?"vermelha":"preta"}`)));
-    const sPara=h("select",{id:"tr-para",onchange:ev=>set("para",ev.target.value)},h("option",{value:""},"— colega —"),ativos.filter(o=>o.id!==tf.de).map(o=>h("option",{value:o.id,selected:o.id===tf.para},ofLabel(o))));
+    const sPara=h("select",{id:"tr-para",onchange:ev=>set("para",ev.target.value)},h("option",{value:""},"— substituto —"),ativos.filter(o=>o.id!==tf.de).map(o=>h("option",{value:o.id,selected:o.id===tf.para},ofLabel(o))));
     const sDiaP=h("select",{id:"tr-diap",onchange:ev=>set("diaPara",ev.target.value)},h("option",{value:""},"Sem permuta (autorização)"),(tf.para?futuros(tf.para):[]).map(d=>h("option",{value:d,selected:d===tf.diaPara},`${WD[wd(d)]} ${ddmmyy(d)} · ${tipo(d,C)==="v"?"vermelha":"preta"}`)));
     let avisos=[];
     if(tf.de&&tf.diaDe&&tf.para){const s2={...serv,[tf.diaDe]:tf.para};if(tf.diaPara)s2[tf.diaPara]=tf.de;
@@ -670,7 +671,7 @@ function vTrocas(kids){
         const doc={deId:tf.de,paraId:tf.para,diaDe:tf.diaDe,diaPara:tf.diaPara||null,status:"colega",aceiteDe:me&&me.id===tf.de?agora:null,aceitePara:me&&me.id===tf.para?agora:null,obs:fObs.value.trim(),criadoPorUid:S.uid||null,criadoEm:agora};
         S.tf={};W(()=>S.db.collection("trocas").add(doc),"Pedido registrado. Aguardando a aprovação dos militares.")}},
       h("h3",{},S.canEdit?"Registrar troca":"Pedir troca"),
-      h("div",{class:"gf"},sDe?h("label",{class:"f"},"Oficial",sDe):null,h("label",{class:"f"},S.canEdit?"Serviço a trocar":"Meu serviço",sDia),h("label",{class:"f"},"Colega",sPara),h("label",{class:"f"},"Serviço do colega",sDiaP),h("label",{class:"f"},"Motivo",fObs),
+      h("div",{class:"gf"},sDe?h("label",{class:"f"},"Oficial",sDe):null,h("label",{class:"f"},S.canEdit?"Serviço a trocar":"Meu serviço",sDia),h("label",{class:"f"},"Substituto",sPara),h("label",{class:"f"},"Serviço do substituto",sDiaP),h("label",{class:"f"},"Motivo",fObs),
         h("div",{},h("button",{class:"primary",type:"submit"},S.canEdit?"Registrar":"Enviar pedido"))),
       avisos.length?h("div",{class:"note warn small"},"Atenção: "+avisos.join(" · ")):null))}
   else if(S.uid&&S.db)kids.push(h("div",{class:"note"},"Para pedir trocas, sua conta precisa estar ligada a um oficial. Fale com o escalante."));
@@ -684,7 +685,7 @@ function vTrocas(kids){
     return h("tr",{},h("td",{},h("span",{class:"name"},A?.nome||"?")," ",h("span",{class:"mono small"},ddmm(t.diaDe))),
       h("td",{},"⇄"),h("td",{},h("span",{class:"name"},B?.nome||"?")," ",h("span",{class:"mono small"},t.diaPara?ddmm(t.diaPara):"cobre")),
       h("td",{class:"small muted"},(t.diaPara?"Permuta":"Autorização")+(t.obs?" · "+t.obs:"")),h("td",{},h("span",{class:"chip "+stc},stl),t.status==="colega"?h("div",{class:"small muted"},`${A?.nome||"?"} ${aceitouDe(t)?"✓":"pendente"} · ${B?.nome||"?"} ${aceitouPara(t)?"✓":"pendente"}`):null),h("td",{},h("div",{class:"row",style:"gap:4px"},acts)))});
-  kids.push(h("div",{class:"panel"},h("div",{class:"tw"},h("table",{},h("thead",{},h("tr",{},h("th",{},"Solicitante"),h("th",{}),h("th",{},"Colega"),h("th",{},"Tipo / motivo"),h("th",{},"Situação"),h("th",{}))),h("tbody",{},rows)))));
+  kids.push(h("div",{class:"panel"},h("div",{class:"tw"},h("table",{},h("thead",{},h("tr",{},h("th",{},"Solicitante"),h("th",{}),h("th",{},"Substituto"),h("th",{},"Tipo / motivo"),h("th",{},"Situação"),h("th",{}))),h("tbody",{},rows)))));
 }
 function homologar(t){
   const ops={},get=k=>ops[k]||(ops[k]={...(S.escalas[k]||{}),dias:{...(S.escalas[k]?.dias||{})},manuais:{...(S.escalas[k]?.manuais||{})}});
@@ -893,7 +894,7 @@ async function baixarPlanilha(){if(!S.dl){toast("O download não está disponív
   ordenar(S.oficiais).forEach((o,i)=>ofs.push([i+1,o.posto,o.quadro||"",o.nome,o.nomeCompleto||"",o.mf||"",o.antiguidade??"",o.ativo===false?"Inativo":"Ativo",concorre(o,C)?"Sim":"Não"]));
   const afs=[["Oficial","Motivo","Início","Fim","Dias","Observação"]];
   [...S.afast].sort((a,b)=>a.inicio.localeCompare(b.inicio)).forEach(a=>afs.push([lab(a.oficialId),a.motivo,ddmmyy(a.inicio),ddmmyy(a.fim),diff(a.inicio,a.fim)+1,a.obs||""]));
-  const trs=[["Solicitante","Dia do solicitante","Colega","Dia do colega","Tipo","Situação","Motivo","Criada em","Homologada em"]];
+  const trs=[["Solicitante","Dia do solicitante","Substituto","Dia do substituto","Tipo","Situação","Motivo","Criada em","Homologada em"]];
   [...S.trocas].sort((a,b)=>String(a.criadoEm).localeCompare(String(b.criadoEm))).forEach(t=>trs.push([lab(t.deId),ddmmyy(t.diaDe),lab(t.paraId),t.diaPara?ddmmyy(t.diaPara):"",t.diaPara?"Permuta":"Autorização",(ST_TROCA[t.status]||[t.status])[0],t.obs||"",t.criadoEm?String(t.criadoEm).slice(0,10).split("-").reverse().join("/"):"",t.homologadaEm?String(t.homologadaEm).slice(0,10).split("-").reverse().join("/"):""]));
   const anos=[...new Set(Object.values(res).map(r=>r.y))].sort(),acum={};
   for(const y of anos){const rows=Object.values(res).filter(r=>r.y===y).sort((a,b)=>(b.ofc-a.ofc)||a.quem.localeCompare(b.quem));
