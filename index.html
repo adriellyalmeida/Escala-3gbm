@@ -497,7 +497,7 @@ function vEscala(kids){
   kids.push(monthBar([status,acts]));
   if(isDemo())kids.push(h("div",{class:"note warn"},h("strong",{},"Exemplo com oficiais fictícios, não salvo. "),"Cadastre os oficiais na aba Oficiais para gerar a escala real."));
   kids.push(h("div",{class:"legend"},h("span",{},h("i",{class:"sw",style:"background:var(--ink)"}),"Preta: dias úteis"),h("span",{},h("i",{class:"sw",style:"background:var(--red)"}),"Vermelha: fins de semana, feriados e pontos facultativos"),
-    h("span",{},h("span",{class:"tg c"},"C")," escala corrida"),h("span",{},h("span",{class:"tg f"},"FIX")," fixado à mão"),h("span",{},h("span",{class:"tg w"},"!")," conflito")));
+    h("span",{},h("span",{class:"tg c"},"C")," escala corrida"),canEdit()?h("span",{},h("span",{class:"tg f"},"FIX")," fixado à mão"):null,canEdit()?h("span",{},h("span",{class:"tg w"},"!")," conflito"):null));
   if(canEdit()&&k>=(C.inicioContagem||"").slice(0,7))kids.push(vGerador(k,c,e));
   else if(canEdit())kids.push(h("p",{class:"small muted",style:"margin:0"},"Mês anterior ao início da contagem: registro histórico, não entra nos contadores."));
   if(!e){if(!canEdit())kids.push(h("div",{class:"panel"},h("p",{style:"margin:0"},"A escala deste mês ainda não foi publicada.")));return}
@@ -506,12 +506,12 @@ function vEscala(kids){
   const ds=diasDoMes(k);for(let i=0;i<wd(ds[0]);i++)cal.append(h("div",{class:"blank"}));
   const hj=hoje();
   for(const d of ds){const id=e.dias?.[d],sub=e.subs?.[d],o=byId[id],t=tipo(d,C),fer=feriado(d,C),cor=emCorrida(d,C);
-    const prob=id?problemas(d,id,c,serv):sub?[]:["Sem oficial"];
+    const prob=!canEdit()?[]:id?problemas(d,id,c,serv):sub?[]:["Sem oficial"];
     cal.append(h("button",{class:`day ${t}${S.sel===d?" sel":""}${d===hj?" today":""}`,disabled:!canEdit(),title:prob.join(" · ")||null,
       "aria-label":`${ddmm(d)} ${WD[wd(d)]}: ${o?ofLabel(o):sub||"sem oficial"}${prob.length?". "+prob.join(". "):""}`,
       onclick:()=>{S.sel=S.sel===d?null:d;render()}},
       h("div",{class:"dtop"},h("span",{class:"dn"},d.slice(8)),h("span",{class:"dwd"},WD[wd(d)]),
-        h("span",{class:"row",style:"gap:3px"},cor?h("span",{class:"tg c"},"C"):null,e.manuais?.[d]?h("span",{class:"tg f"},"FIX"):null,prob.length?h("span",{class:"tg w"},"!"):null)),
+        h("span",{class:"row",style:"gap:3px"},cor?h("span",{class:"tg c"},"C"):null,canEdit()&&e.manuais?.[d]?h("span",{class:"tg f"},"FIX"):null,prob.length?h("span",{class:"tg w"},"!"):null)),
       fer?h("span",{class:"fer"},fer):null,
       o?h("span",{class:"who"},h("span",{class:"p"},o.posto),h("b",{},o.nome)):sub?h("span",{class:"who sub"},h("span",{class:"p"},"Substituto"),h("b",{},sub)):h("span",{class:"empty"},"Sem oficial")))}
   kids.push(cal);
@@ -521,7 +521,7 @@ function vEscala(kids){
     kids.push(h("div",{class:"panel"},h("h3",{},"Documento em PDF"),h("div",{class:"gf"},h("label",{class:"f"},"Nº da escala (ex.: 1 para 1ª escala)",fN),h("label",{class:"f"},"Observação",fO),
       h("div",{class:"row"},h("button",{onclick:salvar},"Salvar"),h("button",{class:"primary",onclick:()=>{salvar();gerarPDF(k,c,{numero:Math.max(1,+fN.value||1),obs:fO.value.trim()})}},"Gerar PDF"))),
       h("p",{class:"small muted",style:"margin:0"},`O cabeçalho e a assinatura vêm de Regras e datas. ${e.publicada?"":"Enquanto a escala for rascunho, o PDF sai com a marca RASCUNHO."}`)))}
-  kids.push(vResumo(k,c));
+  if(canEdit())kids.push(vResumo(k,c));else{const ms=vMeusServicos(k,c);if(ms)kids.push(ms)}
 }
 
 function vEditorDia(d,c,e,serv){
@@ -561,9 +561,43 @@ function vResumo(k,c){
     h("div",{class:"tw"},h("table",{},h("thead",{},h("tr",{},h("th",{},"Oficial"),h("th",{class:"num"},"Pretas"),h("th",{class:"num"},"Vermelhas"),h("th",{class:"num"},"Mês"),h("th",{class:"num"},"Ano"),h("th",{class:"num"},"Cont. P"),h("th",{class:"num"},"Cont. V"),h("th",{},"Hoje"))),h("tbody",{},rows))));
 }
 
+function contaAno(id,y,ate,serv,C,de){const r={p:0,v:0,dias:[]};for(const d in serv){if(serv[d]!==id||d.slice(0,4)!==y||d>ate||(de&&d<de))continue;tipo(d,C)==="v"?r.v++:r.p++;r.dias.push(d)}r.t=r.p+r.v;r.dias.sort();return r}
+function vMeusServicos(k,c){const me=meuOf();if(!me)return null;
+  const C=cfgOf(c.config),serv=servicos(c),hj=hoje(),y=hj.slice(0,4),a=contaAno(me.id,y,"9999",serv,C);
+  const prox=Object.keys(serv).filter(d=>serv[d]===me.id&&d>=hj).sort();
+  const tl=d=>(tipo(d,C)==="v"?"Vermelha":"Preta")+(emCorrida(d,C)?" · corrida":"");
+  const f=S.msFiltro||null,set=x=>{S.msFiltro=f===x?null:x;render()};
+  const card=(key,k_,v,s,red)=>h("button",{class:"card",style:"text-align:left;cursor:pointer;font:inherit;color:inherit;"+(f===key?"outline:2px solid var(--ink);outline-offset:-2px":""),"aria-pressed":String(f===key),onclick:()=>set(key)},
+    h("span",{class:"k"},k_),h("span",{class:"v",style:"font-family:var(--f-display)"+(red?";color:var(--red)":"")},v),h("span",{class:"s"},s));
+  const lista={prox:prox,t:a.dias,p:a.dias.filter(d=>tipo(d,C)!=="v"),v:a.dias.filter(d=>tipo(d,C)==="v")}[f]||null;
+  const tit={prox:"Próximos serviços",t:`Todos os meus serviços em ${y}`,p:`Meus serviços na preta em ${y}`,v:`Meus serviços na vermelha em ${y}`}[f];
+  return h("div",{class:"panel"},h("div",{class:"row spread"},h("h3",{},"Meus serviços"),h("span",{class:"small muted"},"Toque em um quadro para ver os dias")),
+    h("div",{class:"sit",style:"margin:0"},card("prox","Próximo serviço",prox[0]?`${ddmm(prox[0])} · ${WD[wd(prox[0])]}`:"—",prox[0]?"Escala "+tl(prox[0]).toLowerCase():"Nenhum na escala publicada"),
+      card("t",`Total em ${y}`,a.t,"serviços no ano"),card("p","Pretas",a.p,"dias úteis"),card("v","Vermelhas",a.v,"fins de semana e feriados",true)),
+    lista?h("div",{},h("p",{class:"small",style:"margin:0 0 6px;font-weight:700"},`${tit} (${lista.length})`),
+      lista.length?h("div",{class:"tw"},h("table",{},h("thead",{},h("tr",{},h("th",{},"Data"),h("th",{},"Dia"),h("th",{},"Escala"),h("th",{},"Feriado / ponto facultativo"))),
+        h("tbody",{},lista.map(d=>h("tr",{style:d<hj?"opacity:.6":""},h("td",{class:"mono"},ddmmyy(d)),h("td",{},WD[wd(d)]),h("td",{class:tipo(d,C)==="v"?"v":""},tl(d)),h("td",{class:"small muted"},feriado(d,C)||"")))))):h("p",{class:"muted small",style:"margin:0"},"Nenhum serviço.")):null)}
+function vEspelhoSimples(kids,c,k,e,C,serv,ds,ofs){const me=meuOf(),y=k.slice(0,4),fim=ds[ds.length-1];
+  kids.push(h("p",{class:"small muted",style:"margin:0"},"Quem tirou serviço em cada dia do mês. P: escala preta · V: escala vermelha · C: escala corrida · siglas: afastamento."));
+  const head=h("tr",{},h("th",{class:"nm"},"Oficial"),ds.map(d=>h("th",{class:tipo(d,C)==="v"?"v":""},d.slice(8),h("br"),WD[wd(d)].slice(0,1).toUpperCase())));
+  const rows=ofs.map(o=>h("tr",{style:me&&me.id===o.id?"outline:2px solid var(--ink);outline-offset:-2px":""},h("td",{class:"nm"},o.nome),ds.map(d=>{
+    if(serv[d]===o.id){const s=emCorrida(d,C)?"C":tipo(d,C).toUpperCase();return h("td",{class:"s"+s},s)}
+    const a=indisp(o.id,d,c);if(a&&!a.apr)return h("td",{class:"af"},SIGLA[a.motivo]||"AF");return h("td",{})})));
+  kids.push(h("div",{class:"panel",style:"padding:0;overflow:hidden"},h("div",{class:"tw"},h("table",{class:"esp"},h("thead",{},head),h("tbody",{},rows)))));
+  const lin=ofs.map(o=>({o,m:contaAno(o.id,y,fim,serv,C,ds[0]),a:contaAno(o.id,y,fim,serv,C)}));
+  const n=(v,cls,b)=>h("td",{class:"num"+(cls?" "+cls:""),style:b?"font-weight:700":""},v);
+  kids.push(h("div",{class:"panel"},h("div",{class:"row spread"},h("h3",{},"Serviços por oficial"),h("span",{class:"small muted"},`Ano de ${y} até o fim do mês. Dias de escala corrida contam pelo tipo do dia.`)),
+    h("div",{class:"tw"},h("table",{},h("thead",{},h("tr",{},h("th",{}),h("th",{colspan:"3",style:"text-align:center"},nomeMes(k)),h("th",{colspan:"3",style:"text-align:center"},`Ano ${y}`)),
+        h("tr",{},h("th",{},"Oficial"),h("th",{class:"num"},"Pretas"),h("th",{class:"num"},"Vermelhas"),h("th",{class:"num"},"Total"),h("th",{class:"num"},"Pretas"),h("th",{class:"num"},"Vermelhas"),h("th",{class:"num"},"Total"))),
+      h("tbody",{},lin.map(x=>h("tr",{style:me&&me.id===x.o.id?"background:var(--surface-2,#f3f4f6)":""},h("td",{},h("span",{class:"muted small"},x.o.posto+" "),h("span",{class:"name"},x.o.nome)),
+        n(x.m.p),n(x.m.v,"v"),n(x.m.t,"",true),n(x.a.p),n(x.a.v,"v"),n(x.a.t,"",true))))))));
+  if(e.subs&&Object.keys(e.subs).length)kids.push(h("p",{class:"small muted",style:"margin:0"},"Substitutos (ST/SGT) no mês: "+Object.entries(e.subs).sort().map(([d,n])=>`${ddmm(d)} ${n}`).join(", ")))}
 function vEspelho(kids){
   const c=ctx(),k=S.mes,e=c.escalas[k]||{},C=cfgOf(c.config),serv=servicos(c),ds=diasDoMes(k);
   kids.push(monthBar());
+  if(!canEdit()){const noM=new Set(Object.values(e.dias||{})),ant=k<(C.inicioContagem||"").slice(0,7),os=ordenar(c.oficiais.filter(o=>noM.has(o.id)||(!ant&&concorre(o,C))));
+    if(!c.escalas[k]){kids.push(h("div",{class:"panel"},h("p",{style:"margin:0"},"A escala deste mês ainda não foi publicada.")));return}
+    vEspelhoSimples(kids,c,k,e,C,serv,ds,os);return}
   kids.push(h("p",{class:"small muted",style:"margin:0"},"Cada oficial tem duas linhas independentes. Na linha P, o número conta só os dias pretos desde a última preta; na linha V, só os dias vermelhos desde a última vermelha. Quadro preenchido: serviço. Contorno verde: maior contador entre os disponíveis, quem a regra indica. Ponto (·): ainda sem a folga mínima. Siglas: afastamento; APR: dia de apresentação."));
   const noMes=new Set(Object.values(e.dias||{})),antigo=k<(C.inicioContagem||"").slice(0,7),ofs=ordenar(c.oficiais.filter(o=>noMes.has(o.id)||(!antigo&&concorre(o,C))));
   if(!ofs.length){kids.push(h("div",{class:"panel"},h("p",{class:"muted",style:"margin:0"},"Nenhum oficial concorre à escala.")));return}
